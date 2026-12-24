@@ -1,314 +1,787 @@
-import React from 'react';
+import { Feather, Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { useQuery } from "@tanstack/react-query";
+import { useRouter } from "expo-router";
+import { useMemo, useState } from "react";
 import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
+  ActivityIndicator,
   Dimensions,
   Image,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { LineChart } from 'react-native-gifted-charts';
-import { useRouter } from 'expo-router';
+  Modal,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { LineChart } from "react-native-gifted-charts";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { api } from "../../services/api";
 
-const { width } = Dimensions.get('window');
+const { width } = Dimensions.get("window");
 
-interface RecentSaleItem {
-  id: string;
-  productName: string;
-  customerName: string;
-  date: string;
-  quantity: number;
-  unitPrice: number;
-  paymentMethod: 'Cash' | 'Card' | 'Bank Transfer';
-  imageUrl: string;
+type DateRangeFilter = "today" | "7days" | "month" | "all";
+type PaymentMethodFilter = "all" | "cash" | "card" | "transfer";
+
+interface BackendSale {
+  _id: string;
+  id?: string;
+  product?: {
+    _id?: string;
+    name?: string;
+    imageUrl?: string;
+    images?: string[];
+  };
+  productName?: string;
+  customerName?: string;
+  customer?: { name?: string };
+  createdAt?: string;
+  date?: string;
+  quantity?: number;
+  unitPrice?: number;
+  totalAmount?: number;
+  price?: number;
+  paymentMethod?: string;
+  status?: string;
+  items?: Array<{
+    product?: { name?: string; images?: string[] } | string;
+    productName?: string;
+    quantity?: number;
+    unitPrice?: number;
+    subtotal?: number;
+  }>;
 }
 
-const RECENT_SALES: RecentSaleItem[] = [
-  {
-    id: '1',
-    productName: 'Paracetamol 500mg',
-    customerName: 'Alex Morgan',
-    date: 'Sep 26',
-    quantity: 2,
-    unitPrice: 1200,
-    paymentMethod: 'Cash',
-    imageUrl: 'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=150',
-  },
-  {
-    id: '2',
-    productName: 'Amoxicillin 250mg',
-    customerName: 'Sarah Connor',
-    date: 'Sep 26',
-    quantity: 2,
-    unitPrice: 1200,
-    paymentMethod: 'Card',
-    imageUrl: 'https://images.unsplash.com/photo-1550572017-edd951aa8f72?w=150',
-  },
-  {
-    id: '3',
-    productName: 'Multivitamin Syrup',
-    customerName: 'Mary Smith',
-    date: 'Sep 26',
-    quantity: 3,
-    unitPrice: 1800,
-    paymentMethod: 'Bank Transfer',
-    imageUrl: 'https://images.unsplash.com/photo-1577401239170-897942555fb3?w=150',
-  },
-];
+const DATE_RANGE_LABELS: Record<DateRangeFilter, string> = {
+  today: "Today",
+  "7days": "Last 7 Days",
+  month: "This Month",
+  all: "All Time",
+};
 
-function SalesScreen() {
+export default function SalesScreen() {
   const router = useRouter();
 
-  const chartData = [
-    { value: 10, label: 'Sep 20' },
-    { value: 16, label: '21' },
-    { value: 17, label: '22' },
-    { value: 22, label: '23' },
-    { value: 19, label: '24' },
-    { value: 27, label: '25' },
-    { value: 29, label: '26' },
-  ];
+  // Filter States
+  const [dateRange, setDateRange] = useState<DateRangeFilter>("7days");
+  const [isDateModalVisible, setIsDateModalVisible] = useState(false);
+  const [paymentFilter, setPaymentFilter] =
+    useState<PaymentMethodFilter>("all");
+  const [searchQuery, setSearchQuery] = useState("");
 
-  const renderPaymentBadge = (method: RecentSaleItem['paymentMethod']) => {
-    switch (method) {
-      case 'Cash':
-        return (
-          <View style={[styles.badge, styles.badgeCash]}>
-            <Text style={styles.badgeTextCash}>Cash</Text>
-          </View>
+  // 1. Fetch live sales records
+  const {
+    data: salesData,
+    isLoading,
+    isRefetching,
+    refetch,
+  } = useQuery({
+    queryKey: ["sales"],
+    queryFn: async () => {
+      try {
+        const res = await api.get("/api/sales");
+        const raw = res.data?.data || res.data?.sales || res.data;
+        return Array.isArray(raw) ? (raw as BackendSale[]) : [];
+      } catch {
+        return [];
+      }
+    },
+    staleTime: 1000 * 20,
+  });
+
+  const rawSales = useMemo(() => salesData || [], [salesData]);
+
+  // 2. Filter sales by date range
+  const dateFilteredSales = useMemo(() => {
+    if (dateRange === "all") return rawSales;
+
+    const now = new Date();
+    const startOfToday = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate(),
+    );
+
+    return rawSales.filter((sale) => {
+      const rawDate = sale.createdAt || sale.date;
+      if (!rawDate) return false;
+      const saleDate = new Date(rawDate);
+
+      if (dateRange === "today") {
+        return saleDate >= startOfToday;
+      }
+      if (dateRange === "7days") {
+        const sevenDaysAgo = new Date(now);
+        sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+        return saleDate >= sevenDaysAgo;
+      }
+      if (dateRange === "month") {
+        const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+        return saleDate >= startOfMonth;
+      }
+      return true;
+    });
+  }, [rawSales, dateRange]);
+
+  // 3. Compute dynamic KPI metrics based on filtered timeframe
+  const { totalRevenue, totalTransactions, avgSaleValue, totalRefunds } =
+    useMemo(() => {
+      let revenue = 0;
+      let refunds = 0;
+      let completedCount = 0;
+
+      dateFilteredSales.forEach((sale) => {
+        const isRefund =
+          sale.status?.toLowerCase() === "refund" ||
+          sale.status?.toLowerCase() === "refunded" ||
+          sale.status?.toLowerCase() === "cancelled";
+
+        const amount = Number(
+          sale.totalAmount ??
+            sale.price ??
+            (sale.quantity && sale.unitPrice
+              ? sale.quantity * sale.unitPrice
+              : 0),
         );
-      case 'Card':
-        return (
-          <View style={[styles.badge, styles.badgeCard]}>
-            <Text style={styles.badgeTextCard}>Card</Text>
-          </View>
-        );
-      case 'Bank Transfer':
-        return (
-          <View style={[styles.badge, styles.badgeTransfer]}>
-            <Text style={styles.badgeTextTransfer}>Bank Transfer</Text>
-          </View>
-        );
+
+        if (isRefund) {
+          refunds += 1;
+        } else {
+          completedCount += 1;
+          revenue += isNaN(amount) ? 0 : amount;
+        }
+      });
+
+      const avg = completedCount > 0 ? Math.round(revenue / completedCount) : 0;
+
+      return {
+        totalRevenue: revenue,
+        totalTransactions: completedCount,
+        avgSaleValue: avg,
+        totalRefunds: refunds,
+      };
+    }, [dateFilteredSales]);
+
+  // 4. Generate dynamic chart points based on the selected range
+  const chartPoints = useMemo(() => {
+    const daysMap: Record<string, number> = {};
+    const now = new Date();
+
+    const numberOfDays =
+      dateRange === "today" ? 1 : dateRange === "month" ? 30 : 7;
+
+    for (let i = numberOfDays - 1; i >= 0; i--) {
+      const d = new Date(now);
+      d.setDate(d.getDate() - i);
+      const key = d.toISOString().split("T")[0];
+      daysMap[key] = 0;
     }
+
+    dateFilteredSales.forEach((sale) => {
+      const isRefund =
+        sale.status?.toLowerCase() === "refund" ||
+        sale.status?.toLowerCase() === "refunded" ||
+        sale.status?.toLowerCase() === "cancelled";
+
+      if (!isRefund) {
+        const rawDate = sale.createdAt || sale.date;
+        if (rawDate) {
+          const key = new Date(rawDate).toISOString().split("T")[0];
+          if (daysMap[key] !== undefined) {
+            const amount = Number(
+              sale.totalAmount ??
+                sale.price ??
+                (sale.quantity && sale.unitPrice
+                  ? sale.quantity * sale.unitPrice
+                  : 0),
+            );
+            daysMap[key] += isNaN(amount) ? 0 : amount;
+          }
+        }
+      }
+    });
+
+    const points = Object.entries(daysMap).map(([dateKey, total]) => {
+      const d = new Date(dateKey);
+      const label = d.toLocaleDateString("en-GB", {
+        day: "numeric",
+        month: numberOfDays > 7 ? undefined : "short",
+      });
+      return {
+        value: Math.round(total / 1000), // Rendered in thousands
+        label: numberOfDays > 14 ? (d.getDate() % 5 === 0 ? label : "") : label,
+        dataPointText: total > 0 ? `₦${Math.round(total / 1000)}k` : undefined,
+      };
+    });
+
+    return points.length > 0
+      ? points
+      : [
+          { value: 0, label: "Mon" },
+          { value: 0, label: "Tue" },
+          { value: 0, label: "Wed" },
+          { value: 0, label: "Thu" },
+          { value: 0, label: "Fri" },
+          { value: 0, label: "Sat" },
+          { value: 0, label: "Sun" },
+        ];
+  }, [dateFilteredSales, dateRange]);
+
+  // 5. Filter list by payment method and search query
+  const displaySales = useMemo(() => {
+    return dateFilteredSales.filter((sale) => {
+      // Payment filter
+      const method = (sale.paymentMethod || "cash").toLowerCase();
+      if (paymentFilter === "cash" && !method.includes("cash")) return false;
+      if (
+        paymentFilter === "card" &&
+        !method.includes("card") &&
+        !method.includes("pos")
+      )
+        return false;
+      if (paymentFilter === "transfer" && !method.includes("transfer"))
+        return false;
+
+      // Search query
+      if (!searchQuery.trim()) return true;
+      const q = searchQuery.toLowerCase().trim();
+
+      const prodName = (
+        sale.productName ||
+        sale.product?.name ||
+        sale.items?.[0]?.productName ||
+        ""
+      ).toLowerCase();
+
+      const custName = (
+        sale.customerName ||
+        sale.customer?.name ||
+        ""
+      ).toLowerCase();
+      const idStr = (sale._id || sale.id || "").toLowerCase();
+
+      return prodName.includes(q) || custName.includes(q) || idStr.includes(q);
+    });
+  }, [dateFilteredSales, paymentFilter, searchQuery]);
+
+  const renderPaymentBadge = (method?: string) => {
+    const norm = (method || "Cash").toLowerCase();
+
+    if (norm.includes("card") || norm.includes("pos")) {
+      return (
+        <View style={[styles.badge, styles.badgeCard]}>
+          <Text style={styles.badgeTextCard}>POS / Card</Text>
+        </View>
+      );
+    }
+    if (norm.includes("transfer")) {
+      return (
+        <View style={[styles.badge, styles.badgeTransfer]}>
+          <Text style={styles.badgeTextTransfer}>Transfer</Text>
+        </View>
+      );
+    }
+    return (
+      <View style={[styles.badge, styles.badgeCash]}>
+        <Text style={styles.badgeTextCash}>Cash</Text>
+      </View>
+    );
   };
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
-      {/* Top App Bar */}
+    <SafeAreaView style={styles.safeArea} edges={["top"]}>
+      {/* Top Header Bar */}
       <View style={styles.topBar}>
         <View style={styles.titleContainer}>
           <Text style={styles.screenTitle}>Sales</Text>
           <Text style={styles.screenSubtitle}>
-            View and manage your sales records. Track performace, filter by date and export reports.
+            Live transactions, automated metrics, and daily turnover.
           </Text>
         </View>
 
-        <View style={styles.topBarRight}>
-          <TouchableOpacity style={styles.iconBtn} activeOpacity={0.7}
-          onPress={() => router.push('/notifications' as any)}>
-            <MaterialCommunityIcons name="bell-outline" size={24} color="#0F264C" />
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.iconBtn} activeOpacity={0.7}>
-            <MaterialCommunityIcons name="account-circle" size={34} color="#0F264C" />
-          </TouchableOpacity>
-        </View>
+        
       </View>
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefetching}
+            onRefresh={refetch}
+            colors={["#1800ad"]}
+            tintColor="#1800ad"
+          />
+        }
       >
-        {/* Date Range Selector Dropdown */}
-        <TouchableOpacity style={styles.dateSelector} activeOpacity={0.8}>
-          <View style={styles.dateSelectorLeft}>
-            <MaterialCommunityIcons name="calendar-month-outline" size={18} color="#0F264C" />
-            <Text style={styles.dateSelectorText}>Sep 20, 2026 - Sep 26, 2026</Text>
-          </View>
-          <MaterialCommunityIcons name="chevron-down" size={20} color="#0F264C" />
-        </TouchableOpacity>
-
-        {/* Record Sale Primary Action */}
+        {/* Dynamic Date Range Dropdown Trigger */}
         <TouchableOpacity
-          style={styles.recordSaleBtn}
-          activeOpacity={0.85}
-          onPress={() => router.push('/sales-entry' as any)}
+          style={styles.dateSelector}
+          activeOpacity={0.8}
+          onPress={() => setIsDateModalVisible(true)}
         >
-          <MaterialCommunityIcons name="cart-outline" size={20} color="#FFFFFF" />
-          <Text style={styles.recordSaleBtnText}>Record Sale</Text>
+          <View style={styles.dateSelectorLeft}>
+            <MaterialCommunityIcons
+              name="calendar-month-outline"
+              size={18}
+              color="#1800ad"
+            />
+            <Text style={styles.dateSelectorText}>
+              Period: {DATE_RANGE_LABELS[dateRange]}
+            </Text>
+          </View>
+          <MaterialCommunityIcons
+            name="chevron-down"
+            size={20}
+            color="#1800ad"
+          />
         </TouchableOpacity>
 
-        {/* 2x2 Metric Cards Grid */}
+        {/* Primary Action Buttons */}
+        <View style={styles.actionRow}>
+          <TouchableOpacity
+            style={styles.recordSaleBtn}
+            activeOpacity={0.85}
+            onPress={() => router.push("/sales-entry" as any)}
+          >
+            <MaterialCommunityIcons
+              name="cart-outline"
+              size={18}
+              color="#FFFFFF"
+            />
+            <Text style={styles.recordSaleBtnText}>Record Sale</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.refundBtn}
+            activeOpacity={0.85}
+            onPress={() => router.push("/refund-entry" as any)}
+          >
+            <MaterialCommunityIcons
+              name="backup-restore"
+              size={18}
+              color="#1800ad"
+            />
+            <Text style={styles.refundBtnText}>Submit Refund</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* 2x2 Metric Cards Grid (Fully Live) */}
         <View style={styles.metricsGrid}>
-          {/* Total Sales */}
+          {/* Total Sales Value */}
           <View style={styles.metricCard}>
             <View style={styles.metricHeader}>
-              <View style={styles.iconBubble}>
-                <MaterialCommunityIcons name="cart-outline" size={16} color="#0F264C" />
+              <View style={[styles.iconBubble, { backgroundColor: "#EFF6FF" }]}>
+                <MaterialCommunityIcons
+                  name="currency-ngn"
+                  size={16}
+                  color="#1E40AF"
+                />
               </View>
-              <Text style={styles.metricTitle}>Total Sales</Text>
+              <Text style={styles.metricTitle}>Gross Revenue</Text>
             </View>
-            <Text style={styles.metricValue}>₦24,800</Text>
+            <Text style={styles.metricValue} numberOfLines={1}>
+              ₦{totalRevenue.toLocaleString()}
+            </Text>
             <View style={styles.trendRow}>
               <View style={styles.trendPillGreen}>
-                <MaterialCommunityIcons name="arrow-up" size={12} color="#15803D" />
-                <Text style={styles.trendPillTextGreen}>12%</Text>
+                <Text style={styles.trendPillTextGreen}>Live Total</Text>
               </View>
-              <Text style={styles.trendLabel}>vs. previous 7 days</Text>
+              <Text style={styles.trendLabel}>
+                {DATE_RANGE_LABELS[dateRange]}
+              </Text>
             </View>
           </View>
 
-          {/* Total Transactions */}
+          {/* Transactions Count */}
           <View style={styles.metricCard}>
             <View style={styles.metricHeader}>
-              <View style={styles.iconBubble}>
-                <MaterialCommunityIcons name="file-document-outline" size={16} color="#0F264C" />
+              <View style={[styles.iconBubble, { backgroundColor: "#F0FDF4" }]}>
+                <MaterialCommunityIcons
+                  name="receipt"
+                  size={15}
+                  color="#16A34A"
+                />
               </View>
-              <Text style={styles.metricTitle}>Total Transactions</Text>
+              <Text style={styles.metricTitle}>Orders Completed</Text>
             </View>
-            <Text style={styles.metricValue}>18</Text>
+            <Text style={styles.metricValue}>{totalTransactions}</Text>
             <View style={styles.trendRow}>
               <View style={styles.trendPillGreen}>
-                <MaterialCommunityIcons name="arrow-up" size={12} color="#15803D" />
-                <Text style={styles.trendPillTextGreen}>20%</Text>
+                <Text style={styles.trendPillTextGreen}>Count</Text>
               </View>
-              <Text style={styles.trendLabel}>vs. previous 7 days</Text>
+              <Text style={styles.trendLabel}>fulfilled</Text>
             </View>
           </View>
 
-          {/* Average Sale Value */}
+          {/* Average Basket Size */}
           <View style={styles.metricCard}>
             <View style={styles.metricHeader}>
-              <View style={styles.iconBubble}>
-                <MaterialCommunityIcons name="clock-outline" size={16} color="#0F264C" />
+              <View style={[styles.iconBubble, { backgroundColor: "#FEF3C7" }]}>
+                <MaterialCommunityIcons
+                  name="chart-bell-curve"
+                  size={16}
+                  color="#B45309"
+                />
               </View>
-              <Text style={styles.metricTitle}>Average Sale Value</Text>
+              <Text style={styles.metricTitle}>Average Basket</Text>
             </View>
-            <Text style={styles.metricValue}>₦1,378</Text>
+            <Text style={styles.metricValue} numberOfLines={1}>
+              ₦{avgSaleValue.toLocaleString()}
+            </Text>
             <View style={styles.trendRow}>
               <View style={styles.trendPillGreen}>
-                <MaterialCommunityIcons name="arrow-up" size={12} color="#15803D" />
-                <Text style={styles.trendPillTextGreen}>8%</Text>
+                <Text style={styles.trendPillTextGreen}>Per Order</Text>
               </View>
-              <Text style={styles.trendLabel}>vs. previous 7 days</Text>
+              <Text style={styles.trendLabel}>average</Text>
             </View>
           </View>
 
-          {/* Refunds */}
+          {/* Refunds Count */}
           <View style={styles.metricCard}>
             <View style={styles.metricHeader}>
-              <View style={styles.iconBubble}>
-                <MaterialCommunityIcons name="backup-restore" size={16} color="#0F264C" />
+              <View style={[styles.iconBubble, { backgroundColor: "#FEE2E2" }]}>
+                <MaterialCommunityIcons
+                  name="backup-restore"
+                  size={16}
+                  color="#DC2626"
+                />
               </View>
               <Text style={styles.metricTitle}>Refunds</Text>
             </View>
-            <Text style={styles.metricValue}>0</Text>
+            <Text
+              style={[
+                styles.metricValue,
+                totalRefunds > 0 && { color: "#DC2626" },
+              ]}
+            >
+              {totalRefunds}
+            </Text>
             <View style={styles.trendRow}>
-              <View style={styles.trendPillGray}>
-                <MaterialCommunityIcons name="minus" size={12} color="#64748B" />
+              <View
+                style={
+                  totalRefunds > 0 ? styles.trendPillRed : styles.trendPillGray
+                }
+              >
+                <Text
+                  style={
+                    totalRefunds > 0
+                      ? styles.trendPillTextRed
+                      : styles.trendLabel
+                  }
+                >
+                  {totalRefunds > 0 ? "Actioned" : "None"}
+                </Text>
               </View>
-              <Text style={styles.trendLabel}>no change</Text>
+              <Text style={styles.trendLabel}>processed</Text>
             </View>
           </View>
         </View>
 
-        {/* Sales Overview Chart Card */}
+        {/* Dynamic Sales Overview Chart Card */}
         <View style={styles.chartCard}>
           <View style={styles.chartHeader}>
-            <Text style={styles.chartTitle}>Sales Overview</Text>
-            <TouchableOpacity style={styles.chartDropdown} activeOpacity={0.7}>
-              <Text style={styles.chartDropdownText}>Last 7 days</Text>
-              <MaterialCommunityIcons name="chevron-down" size={16} color="#0F264C" />
+            <View>
+              <Text style={styles.chartTitle}>Revenue Progression</Text>
+              <Text style={styles.chartSubtitle}>
+                Filtered by {DATE_RANGE_LABELS[dateRange]}
+              </Text>
+            </View>
+            <TouchableOpacity
+              style={styles.chartPillBadge}
+              onPress={() => setIsDateModalVisible(true)}
+            >
+              <Text style={styles.chartPillBadgeText}>
+                {DATE_RANGE_LABELS[dateRange]}
+              </Text>
             </TouchableOpacity>
           </View>
 
           <View style={styles.chartWrap}>
             <LineChart
-              data={chartData}
-              width={width - 80}
+              data={chartPoints}
+              width={width - 82}
               height={150}
               curved
               isAnimated
-              color="#0F264C"
-              thickness={2.2}
+              color="#1800ad"
+              thickness={2.5}
               startFillColor="#2563EB"
               endFillColor="#FFFFFF"
               startOpacity={0.25}
               endOpacity={0.02}
               areaChart
-              dataPointsColor="#0F264C"
+              dataPointsColor="#1800ad"
               dataPointsRadius={4}
               yAxisColor="transparent"
-              xAxisColor="#E2E8F0"
+              xAxisColor="#CBD5E1"
               yAxisTextStyle={styles.axisText}
               xAxisLabelTextStyle={styles.axisText}
-              formatYLabel={(label) => (label === '0' ? '₦0' : `₦${label}k`)}
+              formatYLabel={(val) => (val === "0" ? "₦0" : `₦${val}k`)}
               rulesColor="#F1F5F9"
               rulesType="solid"
-              yAxisLabelWidth={36}
+              yAxisLabelWidth={38}
             />
           </View>
         </View>
 
-        {/* Recent Sales Section */}
-        <View style={styles.recentSalesCard}>
-          <View style={styles.recentSalesHeader}>
-            <Text style={styles.recentSalesTitle}>Recent Sales</Text>
-            <TouchableOpacity activeOpacity={0.7}>
-              <Text style={styles.viewAllText}>View all</Text>
-            </TouchableOpacity>
+        {/* Search & Payment Method Filter Bar */}
+        <View style={styles.searchFilterSection}>
+          <View style={styles.searchInputContainer}>
+            <Feather
+              name="search"
+              size={16}
+              color="#64748B"
+              style={{ marginRight: 8 }}
+            />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Search product, customer, or order ID..."
+              placeholderTextColor="#94A3B8"
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+            />
+            {searchQuery.length > 0 && (
+              <TouchableOpacity onPress={() => setSearchQuery("")}>
+                <MaterialCommunityIcons
+                  name="close-circle"
+                  size={16}
+                  color="#94A3B8"
+                />
+              </TouchableOpacity>
+            )}
           </View>
 
-          {RECENT_SALES.map((sale) => (
-            <TouchableOpacity
-              key={sale.id}
-              style={styles.saleRow}
-              activeOpacity={0.7}
-            >
-              <View style={styles.saleThumbnailWrap}>
-                <Image source={{ uri: sale.imageUrl }} style={styles.saleThumbnail} />
-              </View>
+          {/* Payment Method Filter Chips */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.paymentChipsRow}
+          >
+            {(["all", "cash", "card", "transfer"] as PaymentMethodFilter[]).map(
+              (method) => {
+                const isSelected = paymentFilter === method;
+                return (
+                  <TouchableOpacity
+                    key={method}
+                    style={[
+                      styles.paymentChip,
+                      isSelected && styles.paymentChipActive,
+                    ]}
+                    onPress={() => setPaymentFilter(method)}
+                    activeOpacity={0.8}
+                  >
+                    <Text
+                      style={[
+                        styles.paymentChipText,
+                        isSelected && styles.paymentChipTextActive,
+                      ]}
+                    >
+                      {method === "all"
+                        ? "All Methods"
+                        : method === "card"
+                          ? "POS / Card"
+                          : method === "cash"
+                            ? "Cash"
+                            : "Transfer"}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              },
+            )}
+          </ScrollView>
+        </View>
 
-              <View style={styles.saleInfoCol}>
-                <Text style={styles.saleProductName} numberOfLines={1}>
-                  {sale.productName}
-                </Text>
-                <Text style={styles.saleCustomerMeta}>
-                  {sale.customerName} | {sale.date}
-                </Text>
-              </View>
+        {/* Live Transactions List */}
+        <View style={styles.recentSalesCard}>
+          <View style={styles.recentSalesHeader}>
+            <View>
+              <Text style={styles.recentSalesTitle}>Transactions Feed</Text>
+              <Text style={styles.recentSalesSub}>
+                {displaySales.length} record
+                {displaySales.length === 1 ? "" : "s"} matching criteria
+              </Text>
+            </View>
+            {isLoading && <ActivityIndicator size="small" color="#1800ad" />}
+          </View>
 
-              <View style={styles.salePricingCol}>
-                <Text style={styles.saleQtyMultiplier}>{sale.quantity}x</Text>
-                <Text style={styles.saleTotalBreakdown}>
-                  {sale.quantity} x ₦{sale.unitPrice.toLocaleString()}
-                </Text>
-              </View>
+          {displaySales.length > 0 ? (
+            displaySales.map((sale) => {
+              const firstItem =
+                sale.items && sale.items.length > 0 ? sale.items[0] : null;
 
-              <View style={styles.badgeWrap}>{renderPaymentBadge(sale.paymentMethod)}</View>
+              const name =
+                sale.productName ||
+                sale.product?.name ||
+                firstItem?.productName ||
+                (typeof firstItem?.product === "object"
+                  ? firstItem?.product?.name
+                  : null) ||
+                "Product Purchase";
 
-              <MaterialCommunityIcons name="chevron-right" size={18} color="#94A3B8" />
-            </TouchableOpacity>
-          ))}
+              const customer =
+                sale.customerName || sale.customer?.name || "Walk-in Customer";
+
+              const dateFormatted = sale.createdAt
+                ? new Date(sale.createdAt).toLocaleDateString("en-GB", {
+                    day: "numeric",
+                    month: "short",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })
+                : sale.date || "Recent";
+
+              const qty = Number(sale.quantity ?? firstItem?.quantity ?? 1);
+              const price = Number(sale.unitPrice ?? firstItem?.unitPrice ?? 0);
+              const total = Number(
+                sale.totalAmount ?? (price > 0 ? price * qty : 0),
+              );
+
+              const isRefund =
+                sale.status?.toLowerCase() === "refund" ||
+                sale.status?.toLowerCase() === "refunded" ||
+                sale.status?.toLowerCase() === "cancelled";
+
+              const img =
+                sale.product?.imageUrl ||
+                (sale.product?.images && sale.product.images.length > 0
+                  ? sale.product.images[0]
+                  : null) ||
+                null;
+
+              return (
+                <View key={sale._id || sale.id} style={styles.saleRow}>
+                  {/* Dynamic Product Avatar or Fallback Initials */}
+                  <View style={styles.saleThumbnailWrap}>
+                    {img ? (
+                      <Image
+                        source={{ uri: img }}
+                        style={styles.saleThumbnail}
+                      />
+                    ) : (
+                      <View style={styles.fallbackThumbnail}>
+                        <Text style={styles.fallbackThumbnailText}>
+                          {name.slice(0, 2).toUpperCase()}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+
+                  <View style={styles.saleInfoCol}>
+                    <Text style={styles.saleProductName} numberOfLines={1}>
+                      {name}
+                    </Text>
+                    <Text style={styles.saleCustomerMeta} numberOfLines={1}>
+                      {customer} • {dateFormatted}
+                    </Text>
+                  </View>
+
+                  <View style={styles.salePricingCol}>
+                    <Text style={styles.saleQtyMultiplier}>{qty}x</Text>
+                    <Text
+                      style={[
+                        styles.saleTotalBreakdown,
+                        isRefund && { color: "#DC2626" },
+                      ]}
+                    >
+                      {isRefund ? "-" : ""}₦{total.toLocaleString()}
+                    </Text>
+                  </View>
+
+                  <View style={styles.badgeWrap}>
+                    {isRefund ? (
+                      <View style={[styles.badge, styles.badgeRefund]}>
+                        <Text style={styles.badgeTextRefund}>Refund</Text>
+                      </View>
+                    ) : (
+                      renderPaymentBadge(sale.paymentMethod)
+                    )}
+                  </View>
+                </View>
+              );
+            })
+          ) : (
+            <View style={styles.emptyContainer}>
+              <MaterialCommunityIcons
+                name="cart-off"
+                size={34}
+                color="#94A3B8"
+              />
+              <Text style={styles.emptyText}>
+                No transactions match this period/filter.
+              </Text>
+            </View>
+          )}
         </View>
       </ScrollView>
+
+      {/* Date Range Selection Modal */}
+      <Modal
+        visible={isDateModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setIsDateModalVisible(false)}
+      >
+        <TouchableOpacity
+          style={styles.modalBackdrop}
+          activeOpacity={1}
+          onPress={() => setIsDateModalVisible(false)}
+        >
+          <View style={styles.modalCard}>
+            <Text style={styles.modalHeaderTitle}>
+              Select Reporting Timeframe
+            </Text>
+            {(["today", "7days", "month", "all"] as DateRangeFilter[]).map(
+              (range) => {
+                const isSelected = dateRange === range;
+                return (
+                  <TouchableOpacity
+                    key={range}
+                    style={[
+                      styles.modalItemRow,
+                      isSelected && styles.modalItemRowActive,
+                    ]}
+                    onPress={() => {
+                      setDateRange(range);
+                      setIsDateModalVisible(false);
+                    }}
+                  >
+                    <Text
+                      style={[
+                        styles.modalItemLabel,
+                        isSelected && styles.modalItemLabelActive,
+                      ]}
+                    >
+                      {DATE_RANGE_LABELS[range]}
+                    </Text>
+                    {isSelected && (
+                      <Ionicons
+                        name="checkmark-circle"
+                        size={18}
+                        color="#1800ad"
+                      />
+                    )}
+                  </TouchableOpacity>
+                );
+              },
+            )}
+          </View>
+        </TouchableOpacity>
+      </Modal>
     </SafeAreaView>
   );
 }
 
-export default SalesScreen;
-
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: "#FFFFFF",
   },
   topBar: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
     paddingHorizontal: 20,
     paddingTop: 10,
     paddingBottom: 12,
@@ -318,20 +791,20 @@ const styles = StyleSheet.create({
     paddingRight: 12,
   },
   screenTitle: {
-    fontSize: 26,
-    fontWeight: '800',
-    color: '#0F264C',
+    fontSize: 25,
+    fontWeight: "800",
+    color: "#1800ad",
     letterSpacing: -0.5,
   },
   screenSubtitle: {
     fontSize: 12,
     lineHeight: 16,
-    color: '#475569',
+    color: "#475569",
     marginTop: 4,
   },
   topBarRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 10,
     marginTop: 4,
   },
@@ -343,256 +816,406 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
   },
   dateSelector: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     borderWidth: 1.2,
-    borderColor: '#CBD5E1',
+    borderColor: "#CBD5E1",
     borderRadius: 8,
     paddingHorizontal: 14,
     height: 46,
-    marginTop: 8,
-    marginBottom: 14,
+    marginTop: 6,
+    marginBottom: 12,
+    backgroundColor: "#F8FAFC",
   },
   dateSelectorLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 8,
   },
   dateSelectorText: {
     fontSize: 13,
-    fontWeight: '600',
-    color: '#0F264C',
+    fontWeight: "700",
+    color: "#1800ad",
+  },
+  actionRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginBottom: 16,
   },
   recordSaleBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#0F264C',
+    flex: 1.2,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#1800ad",
     borderRadius: 8,
-    height: 48,
-    gap: 8,
-    marginBottom: 18,
+    height: 46,
+    gap: 6,
   },
   recordSaleBtnText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '700',
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  refundBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1.5,
+    borderColor: "#1800ad",
+    borderRadius: 8,
+    height: 46,
+    gap: 6,
+  },
+  refundBtnText: {
+    color: "#1800ad",
+    fontSize: 14,
+    fontWeight: "700",
   },
   metricsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexDirection: "row",
+    flexWrap: "wrap",
     gap: 12,
-    marginBottom: 18,
+    marginBottom: 16,
   },
   metricCard: {
     width: (width - 52) / 2,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    padding: 14,
+    backgroundColor: "#F1F5F9",
+    borderRadius: 12,
+    padding: 13,
     borderWidth: 1.2,
-    borderColor: '#E2E8F0',
+    borderColor: "#E2E8F0",
   },
   metricHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 8,
-    marginBottom: 8,
+    marginBottom: 6,
   },
   iconBubble: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: '#F1F5F9',
-    justifyContent: 'center',
-    alignItems: 'center',
+    width: 26,
+    height: 26,
+    borderRadius: 6,
+    justifyContent: "center",
+    alignItems: "center",
   },
   metricTitle: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#0F264C',
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#64748B",
     flex: 1,
   },
   metricValue: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: '#0F264C',
-    marginBottom: 8,
+    fontSize: 18,
+    fontWeight: "800",
+    color: "#1800ad",
+    marginBottom: 6,
   },
   trendRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 6,
   },
   trendPillGreen: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#DCFCE7',
-    paddingHorizontal: 5,
+    backgroundColor: "#DCFCE7",
+    paddingHorizontal: 6,
     paddingVertical: 2,
-    borderRadius: 8,
-    gap: 2,
+    borderRadius: 6,
   },
   trendPillTextGreen: {
     fontSize: 10,
-    fontWeight: '700',
-    color: '#15803D',
+    fontWeight: "700",
+    color: "#15803D",
+  },
+  trendPillRed: {
+    backgroundColor: "#FEE2E2",
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  trendPillTextRed: {
+    fontSize: 10,
+    fontWeight: "700",
+    color: "#DC2626",
   },
   trendPillGray: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: '#E2E8F0',
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: "#F1F5F9",
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
   },
   trendLabel: {
     fontSize: 10,
-    color: '#64748B',
+    color: "#64748B",
   },
   chartCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: "#F1F5F9",
     borderRadius: 14,
     borderWidth: 1.2,
-    borderColor: '#E2E8F0',
+    borderColor: "#E2E8F0",
     padding: 16,
-    marginBottom: 18,
-  },
-  chartHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
     marginBottom: 16,
   },
-  chartTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#0F264C',
+  chartHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    marginBottom: 14,
   },
-  chartDropdown: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  chartTitle: {
+    fontSize: 15,
+    fontWeight: "800",
+    color: "#1800ad",
+  },
+  chartSubtitle: {
+    fontSize: 11,
+    color: "#64748B",
+    marginTop: 2,
+  },
+  chartPillBadge: {
+    backgroundColor: "#F1F5F9",
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: "#CBD5E1",
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 4,
-    gap: 4,
   },
-  chartDropdownText: {
-    fontSize: 12,
-    color: '#0F264C',
-    fontWeight: '500',
+  chartPillBadgeText: {
+    fontSize: 11,
+    color: "#1800ad",
+    fontWeight: "700",
   },
   chartWrap: {
-    alignItems: 'center',
+    alignItems: "center",
     marginLeft: -16,
   },
   axisText: {
-    color: '#64748B',
+    color: "#64748B",
     fontSize: 10,
   },
-  recentSalesCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    borderWidth: 1.2,
-    borderColor: '#E2E8F0',
-    padding: 16,
-    marginBottom: 16,
-  },
-  recentSalesHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+  searchFilterSection: {
     marginBottom: 14,
   },
-  recentSalesTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#0F264C',
-  },
-  viewAllText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#475569',
-  },
-  saleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F8FAFC',
-  },
-  saleThumbnailWrap: {
-    width: 44,
+  searchInputContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#F1F5F9",
+    borderWidth: 1.2,
+    borderColor: "#CBD5E1",
+    borderRadius: 8,
+    paddingHorizontal: 12,
     height: 44,
+    marginBottom: 10,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 13,
+    color: "#1800ad",
+  },
+  paymentChipsRow: {
+    flexDirection: "row",
+    gap: 8,
+    paddingBottom: 4,
+  },
+  paymentChip: {
+    backgroundColor: "#F1F5F9",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    overflow: 'hidden',
+    borderColor: "#E2E8F0",
+  },
+  paymentChipActive: {
+    backgroundColor: "#1800ad",
+    borderColor: "#1800ad",
+  },
+  paymentChipText: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: "#64748B",
+  },
+  paymentChipTextActive: {
+    color: "#FFFFFF",
+    fontWeight: "700",
+  },
+  recentSalesCard: {
+    backgroundColor: "#F1F5F9",
+    borderRadius: 14,
+    borderWidth: 1.2,
+    borderColor: "#E2E8F0",
+    padding: 16,
+  },
+  recentSalesHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 12,
+    paddingBottom: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: "#F1F5F9",
+  },
+  recentSalesTitle: {
+    fontSize: 15,
+    fontWeight: "800",
+    color: "#1800ad",
+  },
+  recentSalesSub: {
+    fontSize: 11,
+    color: "#64748B",
+    marginTop: 1,
+  },
+  saleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: "#F8FAFC",
+  },
+  saleThumbnailWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    overflow: "hidden",
     marginRight: 10,
   },
   saleThumbnail: {
-    width: '100%',
-    height: '100%',
+    width: "100%",
+    height: "100%",
+  },
+  fallbackThumbnail: {
+    width: "100%",
+    height: "100%",
+    backgroundColor: "#F1F5F9",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  fallbackThumbnailText: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: "#1800ad",
   },
   saleInfoCol: {
     flex: 1.5,
   },
   saleProductName: {
     fontSize: 13,
-    fontWeight: '700',
-    color: '#0F264C',
+    fontWeight: "700",
+    color: "#1800ad",
   },
   saleCustomerMeta: {
     fontSize: 11,
-    color: '#64748B',
+    color: "#64748B",
     marginTop: 2,
   },
   salePricingCol: {
-    alignItems: 'flex-end',
+    alignItems: "flex-end",
     marginRight: 8,
   },
   saleQtyMultiplier: {
     fontSize: 11,
-    color: '#64748B',
+    color: "#64748B",
   },
   saleTotalBreakdown: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#0F264C',
-    marginTop: 2,
+    fontSize: 13,
+    fontWeight: "700",
+    color: "#1800ad",
+    marginTop: 1,
   },
   badgeWrap: {
-    marginRight: 6,
+    marginRight: 2,
   },
   badge: {
     paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
+    paddingVertical: 3,
+    borderRadius: 5,
   },
   badgeCash: {
-    backgroundColor: '#E2E8F0',
+    backgroundColor: "#F1F5F9",
   },
   badgeTextCash: {
     fontSize: 10,
-    fontWeight: '700',
-    color: '#334155',
+    fontWeight: "700",
+    color: "#334155",
   },
   badgeCard: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: "#FEF3C7",
   },
   badgeTextCard: {
     fontSize: 10,
-    fontWeight: '700',
-    color: '#D97706',
+    fontWeight: "700",
+    color: "#D97706",
   },
   badgeTransfer: {
-    backgroundColor: '#EDE9FE',
+    backgroundColor: "#EDE9FE",
   },
   badgeTextTransfer: {
     fontSize: 10,
-    fontWeight: '700',
-    color: '#6D28D9',
+    fontWeight: "700",
+    color: "#6D28D9",
+  },
+  badgeRefund: {
+    backgroundColor: "#FEE2E2",
+  },
+  badgeTextRefund: {
+    fontSize: 10,
+    fontWeight: "700",
+    color: "#DC2626",
+  },
+  emptyContainer: {
+    alignItems: "center",
+    paddingVertical: 30,
+    gap: 8,
+  },
+  emptyText: {
+    fontSize: 13,
+    color: "#94A3B8",
+    fontWeight: "500",
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.4)",
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: 24,
+  },
+  modalCard: {
+    width: "100%",
+    backgroundColor: "#FFFFFF",
+    borderRadius: 14,
+    padding: 18,
+    elevation: 5,
+  },
+  modalHeaderTitle: {
+    fontSize: 16,
+    fontWeight: "800",
+    color: "#1800ad",
+    marginBottom: 14,
+  },
+  modalItemRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: "#F8FAFC",
+  },
+  modalItemRowActive: {
+    backgroundColor: "#F1F5F9",
+    borderRadius: 8,
+    paddingHorizontal: 10,
+  },
+  modalItemLabel: {
+    fontSize: 14,
+    color: "#475569",
+    fontWeight: "600",
+  },
+  modalItemLabelActive: {
+    color: "#1800ad",
+    fontWeight: "800",
   },
 });

@@ -28,7 +28,7 @@ export default function TermsConditionsScreen() {
           onPress={() => router.back()}
           activeOpacity={0.7}
         >
-          <MaterialCommunityIcons name="arrow-left" size={24} color="#0F264C" />
+          <MaterialCommunityIcons name="arrow-left" size={24} color="#1800ad" />
         </TouchableOpacity>
       </View>
 
@@ -38,13 +38,13 @@ export default function TermsConditionsScreen() {
       >
         {/* SW Monogram Logo Badge */}
         <View style={styles.logoBadge}>
-          <Text style={styles.logoText}>SW</Text>
+          <Text style={styles.logoText}>EL</Text>
         </View>
 
         {/* Version & Published Date Row */}
         <View style={styles.metaRow}>
           <View style={styles.versionBadge}>
-            <Text style={styles.versionText}>v.1.0.2</Text>
+            <Text style={styles.versionText}>v.1.0.0</Text>
           </View>
           <Text style={styles.metaText}>
             Published on <Text style={styles.metaBold}>October 5, 2026</Text>
@@ -64,15 +64,15 @@ export default function TermsConditionsScreen() {
         {/* Main Heading */}
         <Text style={styles.mainTitle}>Terms & Conditions</Text>
         <Text style={styles.introParagraph}>
-          Welcome to StockWise Africa. These Terms and Conditions govern your
-          use of the StockWise Africa inventory and sales management platform.
+          Welcome to Eazi Log. These Terms and Conditions govern your
+          use of the Eazi Log inventory and sales management platform.
         </Text>
 
         {/* Section 1 */}
         <View style={styles.sectionBlock}>
-          <Text style={styles.sectionHeading}>1. About StockWise Africa</Text>
+          <Text style={styles.sectionHeading}>1. About Eazi Log</Text>
           <Text style={styles.sectionBody}>
-            StockWise Africa provides businesses with tools to manage products,
+            Eazi Log provides businesses with tools to manage products,
             inventory, stock movements, sales, team access, alerts and reports.
           </Text>
         </View>
@@ -94,7 +94,7 @@ export default function TermsConditionsScreen() {
           </Text>
           <Text style={styles.sectionBody}>
             You are responsible for the accuracy of the information you enter
-            into StockWise Africa, including product details, quantities, prices
+            into Eazi Log, including product details, quantities, prices
             and sales records.
           </Text>
         </View>
@@ -115,7 +115,7 @@ export default function TermsConditionsScreen() {
         <View style={styles.sectionBlock}>
           <Text style={styles.sectionHeading}>5. Acceptable Use</Text>
           <Text style={styles.sectionBody}>
-            You agree not to use StockWise Africa for unlawful purposes, attempt
+            You agree not to use Eazi Log for unlawful purposes, attempt
             to gain unauthorized access, interfere with the service or upload
             harmful content.
           </Text>
@@ -125,7 +125,7 @@ export default function TermsConditionsScreen() {
         <View style={styles.sectionBlock}>
           <Text style={styles.sectionHeading}>6. Service Availability</Text>
           <Text style={styles.sectionBody}>
-            We aim to keep StockWise Africa available and reliable, but we cannot
+            We aim to keep Eazi Log available and reliable, but we cannot
             guarantee uninterrupted access. The service may be unavailable due
             to maintenance, technical issues or circumstances outside our
             control.
@@ -162,7 +162,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: '#0F264C',
+    backgroundColor: '#1800ad',
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 16,

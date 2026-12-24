@@ -81,34 +81,19 @@ export default function NotificationSettingsScreen() {
           onPress={() => router.back()}
           activeOpacity={0.7}
         >
-          <MaterialCommunityIcons name="arrow-left" size={24} color="#0F264C" />
+          <MaterialCommunityIcons name="arrow-left" size={24} color="#1800ad" />
         </TouchableOpacity>
 
-        <Text style={styles.topBarTitle}>Settings</Text>
+        <Text style={styles.topBarTitle}>Notification Settings</Text>
 
-        <View style={styles.topBarRight}>
-          <TouchableOpacity
-            style={styles.iconBtn}
-            activeOpacity={0.7}
-            onPress={() => router.push('/notifications' as any)}
-          >
-            <MaterialCommunityIcons name="bell-outline" size={24} color="#0F264C" />
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.iconBtn}
-            activeOpacity={0.7}
-            onPress={() => router.push('/profile' as any)}
-          >
-            <MaterialCommunityIcons name="account-circle" size={32} color="#0F264C" />
-          </TouchableOpacity>
-        </View>
+        <View style={{ width: 24 }} />
       </View>
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.mainTitle}>Notification alerts</Text>
+        
         <Text style={styles.subtitle}>
           Stay on top of what matters, without the noise.
         </Text>
@@ -116,7 +101,7 @@ export default function NotificationSettingsScreen() {
         {/* User Profile Card */}
         <View style={styles.profileCard}>
           <View style={styles.avatarWrap}>
-            <MaterialCommunityIcons name="account-circle" size={68} color="#0F264C" />
+            <MaterialCommunityIcons name="account-circle" size={68} color="#1800ad" />
           </View>
           <View style={styles.profileInfoCol}>
             <Text style={styles.profileName}>{userName}</Text>
@@ -140,7 +125,7 @@ export default function NotificationSettingsScreen() {
             <MaterialCommunityIcons
               name={inventoryOpen ? 'chevron-up' : 'chevron-down'}
               size={22}
-              color="#0F264C"
+              color="#1800ad"
             />
           </TouchableOpacity>
 
@@ -151,7 +136,7 @@ export default function NotificationSettingsScreen() {
                 <Switch
                   value={lowStockAlerts}
                   onValueChange={setLowStockAlerts}
-                  trackColor={{ false: '#CBD5E1', true: '#0F264C' }}
+                  trackColor={{ false: '#CBD5E1', true: '#1800ad' }}
                   thumbColor="#FFFFFF"
                 />
               </View>
@@ -161,7 +146,7 @@ export default function NotificationSettingsScreen() {
                 <Switch
                   value={outOfStockAlerts}
                   onValueChange={setOutOfStockAlerts}
-                  trackColor={{ false: '#CBD5E1', true: '#0F264C' }}
+                  trackColor={{ false: '#CBD5E1', true: '#1800ad' }}
                   thumbColor="#FFFFFF"
                 />
               </View>
@@ -171,7 +156,7 @@ export default function NotificationSettingsScreen() {
                 <Switch
                   value={expiringProductsAlerts}
                   onValueChange={setExpiringProductsAlerts}
-                  trackColor={{ false: '#CBD5E1', true: '#0F264C' }}
+                  trackColor={{ false: '#CBD5E1', true: '#1800ad' }}
                   thumbColor="#FFFFFF"
                 />
               </View>
@@ -190,7 +175,7 @@ export default function NotificationSettingsScreen() {
             <MaterialCommunityIcons
               name={salesOpen ? 'chevron-up' : 'chevron-down'}
               size={22}
-              color="#0F264C"
+              color="#1800ad"
             />
           </TouchableOpacity>
 
@@ -201,7 +186,7 @@ export default function NotificationSettingsScreen() {
                 <Switch
                   value={dailySalesSummary}
                   onValueChange={setDailySalesSummary}
-                  trackColor={{ false: '#CBD5E1', true: '#0F264C' }}
+                  trackColor={{ false: '#CBD5E1', true: '#1800ad' }}
                   thumbColor="#FFFFFF"
                 />
               </View>
@@ -211,7 +196,7 @@ export default function NotificationSettingsScreen() {
                 <Switch
                   value={largeSalesAlerts}
                   onValueChange={setLargeSalesAlerts}
-                  trackColor={{ false: '#CBD5E1', true: '#0F264C' }}
+                  trackColor={{ false: '#CBD5E1', true: '#1800ad' }}
                   thumbColor="#FFFFFF"
                 />
               </View>
@@ -230,7 +215,7 @@ export default function NotificationSettingsScreen() {
             <MaterialCommunityIcons
               name={teamOpen ? 'chevron-up' : 'chevron-down'}
               size={22}
-              color="#0F264C"
+              color="#1800ad"
             />
           </TouchableOpacity>
 
@@ -241,7 +226,7 @@ export default function NotificationSettingsScreen() {
                 <Switch
                   value={newTeamMemberAdded}
                   onValueChange={setNewTeamMemberAdded}
-                  trackColor={{ false: '#CBD5E1', true: '#0F264C' }}
+                  trackColor={{ false: '#CBD5E1', true: '#1800ad' }}
                   thumbColor="#FFFFFF"
                 />
               </View>
@@ -296,7 +281,7 @@ const styles = StyleSheet.create({
   topBarTitle: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#0F264C',
+    color: '#1800ad',
   },
   topBarRight: {
     flexDirection: 'row',
@@ -311,7 +296,7 @@ const styles = StyleSheet.create({
   mainTitle: {
     fontSize: 26,
     fontWeight: '800',
-    color: '#0F264C',
+    color: '#1800ad',
     letterSpacing: -0.5,
   },
   subtitle: {
@@ -339,7 +324,7 @@ const styles = StyleSheet.create({
   profileName: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#0F264C',
+    color: '#1800ad',
   },
   roleBadge: {
     backgroundColor: '#DBEAFE',
@@ -353,7 +338,7 @@ const styles = StyleSheet.create({
   roleBadgeText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#0F264C',
+    color: '#1800ad',
   },
   contactMetaText: {
     fontSize: 12,
@@ -377,7 +362,7 @@ const styles = StyleSheet.create({
   accordionTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#0F264C',
+    color: '#1800ad',
   },
   accordionBody: {
     paddingHorizontal: 16,
@@ -397,11 +382,11 @@ const styles = StyleSheet.create({
   toggleLabel: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#0F264C',
+    color: '#1800ad',
   },
   saveBtn: {
     height: 50,
-    backgroundColor: '#0F264C',
+    backgroundColor: '#1800ad',
     borderRadius: 8,
     justifyContent: 'center',
     alignItems: 'center',
@@ -420,14 +405,14 @@ const styles = StyleSheet.create({
     height: 50,
     backgroundColor: '#FFFFFF',
     borderWidth: 1.5,
-    borderColor: '#0F264C',
+    borderColor: '#1800ad',
     borderRadius: 8,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 20,
   },
   cancelBtnText: {
-    color: '#0F264C',
+    color: '#1800ad',
     fontSize: 16,
     fontWeight: '700',
   },

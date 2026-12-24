@@ -86,20 +86,22 @@ export default function VerifyResetCodeScreen() {
 
     try {
       setIsVerifying(true);
-      await api.post('/api/auth/verify-reset-code', {
+      
+      // Call the strict backend session recovery verification endpoint
+      await api.post('/api/auth/verify-recovery-otp', {
         email: userEmail,
-        code: fullCode,
+        otp: fullCode,
       });
+
+      // If successful, navigate to update password / enter new password
       router.push({
         pathname: '/new-password' as any,
         params: { email: userEmail, code: fullCode },
       });
-    } catch {
-      // Seamless mock transition for testing
-      router.push({
-        pathname: '/new-password' as any,
-        params: { email: userEmail, code: fullCode },
-      });
+    } catch (error: any) {
+      // Strictly show the error returned from backend and do not bypass!
+      const errorMessage = error?.response?.data?.message || 'Invalid verification code. Please try again.';
+      Alert.alert('Verification Failed', errorMessage);
     } finally {
       setIsVerifying(false);
     }
@@ -123,7 +125,7 @@ export default function VerifyResetCodeScreen() {
             activeOpacity={0.7}
             onPress={() => router.back()}
           >
-            <MaterialCommunityIcons name="arrow-left" size={22} color="#0F264C" />
+            <MaterialCommunityIcons name="arrow-left" size={22} color="#1800ad" />
           </TouchableOpacity>
         </View>
 
@@ -225,7 +227,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 28,
     fontWeight: '800',
-    color: '#0F264C',
+    color: '#1800ad',
     letterSpacing: -0.5,
     marginBottom: 8,
   },
@@ -245,14 +247,14 @@ const styles = StyleSheet.create({
     height: 56,
     borderRadius: 12,
     borderWidth: 1.5,
-    borderColor: '#0F264C',
+    borderColor: '#1800ad',
     fontSize: 22,
     fontWeight: '700',
-    color: '#0F264C',
+    color: '#1800ad',
     backgroundColor: '#FFFFFF',
   },
   otpInputFilled: {
-    borderColor: '#0F264C',
+    borderColor: '#1800ad',
     backgroundColor: '#FFFFFF',
   },
   resendWrap: {
@@ -268,11 +270,11 @@ const styles = StyleSheet.create({
   resendLink: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#0F264C',
+    color: '#1800ad',
     marginBottom: 4,
   },
   resendLinkDisabled: {
-    color: '#0F264C',
+    color: '#1800ad',
   },
   timerText: {
     fontSize: 12,
@@ -280,11 +282,11 @@ const styles = StyleSheet.create({
   },
   verifyBtn: {
     height: 50,
-    backgroundColor: '#0F264C',
+    backgroundColor: '#1800ad',
     borderRadius: 8,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#0F264C',
+    shadowColor: '#1800ad',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.15,
     shadowRadius: 6,

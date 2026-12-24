@@ -1,46 +1,59 @@
-import React, { useState } from 'react';
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
+import { useState } from "react";
 import {
-  View,
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
-  StyleSheet,
-  Alert,
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { api } from "../services/api";
 
 function ForgotPasswordScreen() {
   const router = useRouter();
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleRequestReset = () => {
-  if (!email.trim()) {
-    Alert.alert('Required', 'Please enter your email address.');
-    return;
-  }
+  const handleRequestReset = async () => {
+    const cleanEmail = email.trim().toLowerCase();
 
-  setIsLoading(true);
-  setTimeout(() => {
-    setIsLoading(false);
-    // Mask the email (e.g. oseg....@gmail.com) or pass the raw email
-    router.push({
-      pathname: '/verify-reset-code' as any,
-      params: { email: email.trim() },
-    });
-  }, 600);
-};
+    if (!cleanEmail) {
+      Alert.alert("Required", "Please enter your email address.");
+      return;
+    }
+
+    try {
+      setIsLoading(true);
+
+      // Request OTP from backend
+      await api.post("/api/auth/send-recovery-otp", { email: cleanEmail });
+
+      // Navigate to verification screen with the email parameter
+      router.push({
+        pathname: "/verify-reset-code" as any,
+        params: { email: cleanEmail },
+      });
+    } catch (error: any) {
+      const errorMsg =
+        error?.response?.data?.message ||
+        "Failed to send recovery code. Please check your connection.";
+      Alert.alert("Error", errorMsg);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.safeArea} edges={["top", "bottom"]}>
       <KeyboardAvoidingView
         style={styles.keyboardContainer}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
         <View style={styles.headerRow}>
           <TouchableOpacity
@@ -48,14 +61,18 @@ function ForgotPasswordScreen() {
             activeOpacity={0.7}
             onPress={() => router.back()}
           >
-            <MaterialCommunityIcons name="arrow-left" size={22} color="#0F264C" />
+            <MaterialCommunityIcons
+              name="arrow-left"
+              size={22}
+              color="#1800ad"
+            />
           </TouchableOpacity>
         </View>
 
         <View style={styles.contentWrap}>
           <Text style={styles.title}>Password Reset</Text>
           <Text style={styles.subtitle}>
-            Enter the email address associated{'\n'}with your Stockwise account
+            Enter the email address associated{"\n"}with your Stockwise account
           </Text>
 
           <View style={styles.fieldGroup}>
@@ -90,7 +107,11 @@ function ForgotPasswordScreen() {
             activeOpacity={0.7}
             onPress={() => router.back()}
           >
-            <MaterialCommunityIcons name="arrow-left" size={16} color="#0F264C" />
+            <MaterialCommunityIcons
+              name="arrow-left"
+              size={16}
+              color="#1800ad"
+            />
             <Text style={styles.backToLoginText}>Back to login</Text>
           </TouchableOpacity>
         </View>
@@ -104,7 +125,7 @@ export default ForgotPasswordScreen;
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: "#FFFFFF",
   },
   keyboardContainer: {
     flex: 1,
@@ -118,26 +139,26 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#F1F5F9',
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: "#F1F5F9",
+    justifyContent: "center",
+    alignItems: "center",
   },
   contentWrap: {
     paddingHorizontal: 24,
   },
   title: {
     fontSize: 28,
-    fontWeight: '800',
-    color: '#0F264C',
-    textAlign: 'center',
+    fontWeight: "800",
+    color: "#1800ad",
+    textAlign: "center",
     letterSpacing: -0.5,
     marginBottom: 10,
   },
   subtitle: {
     fontSize: 14,
     lineHeight: 22,
-    color: '#475569',
-    textAlign: 'center',
+    color: "#475569",
+    textAlign: "center",
     marginBottom: 32,
   },
   fieldGroup: {
@@ -145,45 +166,45 @@ const styles = StyleSheet.create({
   },
   fieldLabel: {
     fontSize: 14,
-    fontWeight: '700',
-    color: '#0F264C',
+    fontWeight: "700",
+    color: "#1800ad",
     marginBottom: 8,
   },
   input: {
     height: 48,
     borderWidth: 1.2,
-    borderColor: '#0F264C',
+    borderColor: "#1800ad",
     borderRadius: 8,
     paddingHorizontal: 14,
     fontSize: 14,
-    color: '#0F172A',
+    color: "#0F172A",
   },
   requestBtn: {
     height: 50,
-    backgroundColor: '#0F264C',
+    backgroundColor: "#1800ad",
     borderRadius: 8,
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: "center",
+    alignItems: "center",
     marginBottom: 20,
   },
   requestBtnDisabled: {
     opacity: 0.6,
   },
   requestBtnText: {
-    color: '#FFFFFF',
+    color: "#FFFFFF",
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: "700",
   },
   backToLoginRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
     gap: 8,
     paddingVertical: 10,
   },
   backToLoginText: {
     fontSize: 14,
-    fontWeight: '700',
-    color: '#0F264C',
+    fontWeight: "700",
+    color: "#1800ad",
   },
 });

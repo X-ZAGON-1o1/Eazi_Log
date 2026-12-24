@@ -1,28 +1,31 @@
-import React, { useState } from 'react';
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useState } from "react";
 import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  StyleSheet,
-  Alert,
   ActivityIndicator,
+  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter, useLocalSearchParams } from 'expo-router';
-import { api } from '../services/api';
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { api } from "../services/api";
 
 export default function NewPasswordScreen() {
   const router = useRouter();
   const params = useLocalSearchParams();
-  const email = (params.email as string) || '';
-  const code = (params.code as string) || '';
+  const email = (params.email as string) || "";
+  const code = (params.code as string) || "";
 
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Password requirement checks
@@ -34,57 +37,51 @@ export default function NewPasswordScreen() {
   const handleResetPassword = async () => {
     if (!hasMinLength || !hasUppercase || !hasNumber || !hasSpecialChar) {
       Alert.alert(
-        'Weak Password',
-        'Please make sure your password satisfies all the listed requirements.'
+        "Weak Password",
+        "Please make sure your password satisfies all the listed requirements.",
       );
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      Alert.alert('Mismatch', 'Confirm password does not match new password.');
+      Alert.alert("Mismatch", "Confirm password does not match new password.");
       return;
     }
 
     try {
       setIsSubmitting(true);
-      await api.post('/api/auth/reset-password', {
+
+      // Call the direct password update endpoint
+      await api.post("/api/auth/update-password", {
         email,
-        code,
-        password: newPassword,
+        newPassword,
       });
 
       Alert.alert(
-        'Password Reset Successful',
-        'Your password has been reset. Please log in with your new credentials.',
+        "Password Reset Successful",
+        "Your password has been updated and your session has been recovered. Please log in with your new credentials.",
         [
           {
-            text: 'Log In',
-            onPress: () => router.replace('/(auth)/login' as any),
+            text: "Log In",
+            onPress: () => router.replace("/(auth)/login" as any),
           },
-        ]
+        ],
       );
-    } catch {
-      // Graceful fallback for mock testing
-      Alert.alert(
-        'Password Reset Successful',
-        'Your password has been reset. Please log in with your new credentials.',
-        [
-          {
-            text: 'Log In',
-            onPress: () => router.replace('/(auth)/login' as any),
-          },
-        ]
-      );
+    } catch (error: any) {
+      const errorMsg =
+        error?.response?.data?.message ||
+        "Failed to update password. Please try again.";
+      Alert.alert("Error", errorMsg);
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.safeArea} edges={["top", "bottom"]}>
       <KeyboardAvoidingView
         style={styles.keyboardContainer}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
         <ScrollView
           contentContainerStyle={styles.scrollContent}
@@ -102,27 +99,55 @@ export default function NewPasswordScreen() {
             {/* New Password */}
             <View style={styles.fieldGroup}>
               <Text style={styles.fieldLabel}>New Password</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="Enter new password"
-                placeholderTextColor="#94A3B8"
-                secureTextEntry
-                value={newPassword}
-                onChangeText={setNewPassword}
-              />
+              <View style={styles.passwordWrapper}>
+                <TextInput
+                  style={[styles.input, styles.passwordInput]}
+                  placeholder="Enter new password"
+                  placeholderTextColor="#94A3B8"
+                  secureTextEntry={!showNewPassword}
+                  value={newPassword}
+                  onChangeText={setNewPassword}
+                  autoCapitalize="none"
+                />
+                <TouchableOpacity
+                  style={styles.eyeIcon}
+                  onPress={() => setShowNewPassword(!showNewPassword)}
+                  activeOpacity={0.7}
+                >
+                  <MaterialCommunityIcons
+                    name={showNewPassword ? "eye" : "eye-off-outline"}
+                    size={22}
+                    color="#475569"
+                  />
+                </TouchableOpacity>
+              </View>
             </View>
 
             {/* Confirm Password */}
             <View style={[styles.fieldGroup, { marginBottom: 0 }]}>
               <Text style={styles.fieldLabel}>Confirm Password</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="Confirm new password"
-                placeholderTextColor="#94A3B8"
-                secureTextEntry
-                value={confirmPassword}
-                onChangeText={setConfirmPassword}
-              />
+              <View style={styles.passwordWrapper}>
+                <TextInput
+                  style={[styles.input, styles.passwordInput]}
+                  placeholder="Confirm new password"
+                  placeholderTextColor="#94A3B8"
+                  secureTextEntry={!showConfirmPassword}
+                  value={confirmPassword}
+                  onChangeText={setConfirmPassword}
+                  autoCapitalize="none"
+                />
+                <TouchableOpacity
+                  style={styles.eyeIcon}
+                  onPress={() => setShowConfirmPassword(!showConfirmPassword)}
+                  activeOpacity={0.7}
+                >
+                  <MaterialCommunityIcons
+                    name={showConfirmPassword ? "eye" : "eye-off-outline"}
+                    size={22}
+                    color="#475569"
+                  />
+                </TouchableOpacity>
+              </View>
             </View>
           </View>
 
@@ -138,10 +163,7 @@ export default function NewPasswordScreen() {
                 ]}
               />
               <Text
-                style={[
-                  styles.reqText,
-                  hasMinLength && styles.reqTextActive,
-                ]}
+                style={[styles.reqText, hasMinLength && styles.reqTextActive]}
               >
                 At least 8 characters
               </Text>
@@ -155,10 +177,7 @@ export default function NewPasswordScreen() {
                 ]}
               />
               <Text
-                style={[
-                  styles.reqText,
-                  hasUppercase && styles.reqTextActive,
-                ]}
+                style={[styles.reqText, hasUppercase && styles.reqTextActive]}
               >
                 One uppercase letter
               </Text>
@@ -166,17 +185,9 @@ export default function NewPasswordScreen() {
 
             <View style={styles.reqRow}>
               <View
-                style={[
-                  styles.reqBullet,
-                  hasNumber && styles.reqBulletActive,
-                ]}
+                style={[styles.reqBullet, hasNumber && styles.reqBulletActive]}
               />
-              <Text
-                style={[
-                  styles.reqText,
-                  hasNumber && styles.reqTextActive,
-                ]}
-              >
+              <Text style={[styles.reqText, hasNumber && styles.reqTextActive]}>
                 One number
               </Text>
             </View>
@@ -189,10 +200,7 @@ export default function NewPasswordScreen() {
                 ]}
               />
               <Text
-                style={[
-                  styles.reqText,
-                  hasSpecialChar && styles.reqTextActive,
-                ]}
+                style={[styles.reqText, hasSpecialChar && styles.reqTextActive]}
               >
                 One special character
               </Text>
@@ -221,7 +229,7 @@ export default function NewPasswordScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: "#FFFFFF",
   },
   keyboardContainer: {
     flex: 1,
@@ -233,19 +241,19 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 26,
-    fontWeight: '800',
-    color: '#0F264C',
+    fontWeight: "800",
+    color: "#1800ad",
     letterSpacing: -0.5,
   },
   subtitle: {
     fontSize: 13,
-    color: '#475569',
+    color: "#475569",
     marginTop: 4,
     marginBottom: 24,
   },
   formCard: {
     borderWidth: 1.2,
-    borderColor: '#DBEAFE',
+    borderColor: "#DBEAFE",
     borderRadius: 12,
     padding: 16,
     marginBottom: 16,
@@ -255,68 +263,83 @@ const styles = StyleSheet.create({
   },
   fieldLabel: {
     fontSize: 13,
-    fontWeight: '700',
-    color: '#0F264C',
+    fontWeight: "700",
+    color: "#1800ad",
     marginBottom: 8,
   },
   input: {
     height: 48,
     borderWidth: 1.2,
-    borderColor: '#0F264C',
+    borderColor: "#1800ad",
     borderRadius: 8,
     paddingHorizontal: 14,
     fontSize: 14,
-    color: '#0F172A',
+    color: "#0F172A",
+    backgroundColor: "#FFFFFF",
+  },
+  passwordWrapper: {
+    position: "relative",
+    justifyContent: "center",
+  },
+  passwordInput: {
+    paddingRight: 50,
+  },
+  eyeIcon: {
+    position: "absolute",
+    right: 14,
+    height: 40,
+    justifyContent: "center",
+    alignItems: "center",
   },
   requirementsCard: {
     borderWidth: 1.2,
-    borderColor: '#DBEAFE',
+    borderColor: "#DBEAFE",
     borderRadius: 12,
     padding: 16,
     marginBottom: 24,
   },
   requirementsTitle: {
     fontSize: 14,
-    fontWeight: '800',
-    color: '#0F264C',
+    fontWeight: "800",
+    color: "#1800ad",
     marginBottom: 14,
   },
   reqRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     marginBottom: 10,
   },
   reqBullet: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#0F264C',
+    backgroundColor: "#1800ad",
     marginRight: 10,
   },
   reqBulletActive: {
-    backgroundColor: '#16A34A',
+    backgroundColor: "#16A34A",
   },
   reqText: {
     fontSize: 13,
-    fontWeight: '600',
-    color: '#0F264C',
+    fontWeight: "600",
+    color: "#1800ad",
   },
   reqTextActive: {
-    color: '#16A34A',
+    color: "#16A34A",
   },
   resetBtn: {
     height: 50,
-    backgroundColor: '#0F264C',
+    backgroundColor: "#1800ad",
     borderRadius: 8,
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: "center",
+    alignItems: "center",
   },
   resetBtnDisabled: {
     opacity: 0.6,
   },
   resetBtnText: {
-    color: '#FFFFFF',
+    color: "#FFFFFF",
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: "700",
   },
 });

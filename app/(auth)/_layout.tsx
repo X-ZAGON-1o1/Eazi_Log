@@ -1,4 +1,4 @@
-import { Stack } from 'expo-router';
+import { Stack } from "expo-router";
 
 export default function AuthLayout() {
   return (
@@ -7,7 +7,6 @@ export default function AuthLayout() {
       <Stack.Screen name="login" />
       <Stack.Screen name="register" />
       <Stack.Screen name="business-setup" />
-      <Stack.Screen name="role-selection" />
       <Stack.Screen name="terms" />
       <Stack.Screen name="privacy" />
     </Stack>

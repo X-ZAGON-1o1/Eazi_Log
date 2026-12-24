@@ -5,286 +5,131 @@ import {
   TextInput,
   TouchableOpacity,
   FlatList,
-  Image,
   StyleSheet,
   ActivityIndicator,
+  Image,
   RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
-import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { api } from '../../services/api';
-import { Product } from '../../types/inventory';
+import { MaterialCommunityIcons, Feather } from '@expo/vector-icons';
+import { useProducts, Product } from '../../hooks/useInventory';
+import { useAuth } from '../../context/AuthContext';
 
-type FilterType = 'All' | 'In Stock' | 'Low Stock' | 'Out of Stock' | 'Expiring Soon';
-
-const FILTER_TABS: FilterType[] = [
-  'All',
-  'In Stock',
-  'Low Stock',
-  'Out of Stock',
-  'Expiring Soon',
-];
+const CATEGORIES = ['All', 'Antibiotics', 'Analgesics', 'Vitamins', 'Supplements'];
 
 export default function InventoryScreen() {
   const router = useRouter();
-  const [searchQuery, setSearchQuery] = useState('');
-  const [activeTab, setActiveTab] = useState<FilterType>('All');
+  const { user } = useAuth();
+  const [search, setSearch] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('All');
 
-  // Fetch real inventory products from Render backend
+  // Role permissions check
+  const canAddProduct = user?.role === 'Owner' || user?.role === 'Manager';
+
+  // React Query hook for GET /api/products
   const {
-    data: products = [],
+    data: rawProducts = [],
     isLoading,
-    isRefetching,
+    isError,
+    error,
     refetch,
-  } = useQuery<Product[]>({
-    queryKey: ['products'],
-    queryFn: async () => {
-      const res = await api.get('/api/products');
-      return Array.isArray(res.data) ? res.data : res.data.products || [];
-    },
-  });
+    isRefetching,
+  } = useProducts();
 
-  // Sample fallback catalogue items to populate empty states or testing
-  const fallbackProducts: any[] = [
-    {
-      _id: '1',
-      name: 'Paracetamol 500mg',
-      dosageForm: 'Tablet',
-      quantity: 48,
-      expiryDate: 'Feb 2027',
-      price: 1200,
-      imageUrl: 'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=150',
-      reorderLevel: 10,
-    },
-    {
-      _id: '2',
-      name: 'Amoxicillin 250mg',
-      dosageForm: 'Capsule',
-      quantity: 6,
-      expiryDate: 'Feb 2027',
-      price: 2500,
-      imageUrl: 'https://images.unsplash.com/photo-1550572017-edd951aa8f72?w=150',
-      reorderLevel: 10,
-    },
-    {
-      _id: '3',
-      name: 'Vitamin C 1000mg',
-      dosageForm: 'Tablet',
-      quantity: 32,
-      expiryDate: 'Jun 2027',
-      price: 3000,
-      imageUrl: 'https://images.unsplash.com/photo-1577401239170-897942555fb3?w=150',
-      reorderLevel: 10,
-    },
-    {
-      _id: '4',
-      name: 'Ibuprofen 400mg',
-      dosageForm: 'Tablet',
-      quantity: 9,
-      expiryDate: 'Oct 2027',
-      price: 1000,
-      imageUrl: 'https://images.unsplash.com/photo-1585435557343-3b092031a831?w=150',
-      reorderLevel: 10,
-    },
-    {
-      _id: '5',
-      name: 'Loratadine 10mg',
-      dosageForm: 'Tablet',
-      quantity: 0,
-      expiryDate: 'Jul 2027',
-      price: 1600,
-      imageUrl: 'https://images.unsplash.com/photo-1471864190281-a93a3070b6de?w=150',
-      reorderLevel: 10,
-    },
-    {
-      _id: '6',
-      name: 'Oral Rehydration Salts',
-      dosageForm: 'Sachet',
-      quantity: 75,
-      expiryDate: 'Sep 2027',
-      price: 200,
-      imageUrl: 'https://images.unsplash.com/photo-1607613009820-a29f7bb81c04?w=150',
-      reorderLevel: 10,
-    },
-  ];
-
-  const displayList = products.length > 0 ? products : fallbackProducts;
-
-  // Filter and search logic
-  const filteredList = useMemo(() => {
-    return displayList.filter((item) => {
-      const query = searchQuery.trim().toLowerCase();
+  // Client-side filtering by Search & Category
+  const filteredProducts = useMemo(() => {
+    return rawProducts.filter((item: Product) => {
       const matchesSearch =
-        !query ||
-        item.name?.toLowerCase().includes(query) ||
-        item.sku?.toLowerCase().includes(query) ||
-        item.category?.toLowerCase().includes(query);
+        item.name?.toLowerCase().includes(search.toLowerCase()) ||
+        item.sku?.toLowerCase().includes(search.toLowerCase());
 
-      if (!matchesSearch) return false;
+      const matchesCategory =
+        selectedCategory === 'All' ||
+        (item.description &&
+          item.description.toLowerCase().includes(selectedCategory.toLowerCase()));
 
-      const qty = Number(item.quantity) || 0;
-      const reorder = Number(item.reorderLevel) || 5;
-
-      if (activeTab === 'In Stock') return qty > reorder;
-      if (activeTab === 'Low Stock') return qty > 0 && qty <= reorder;
-      if (activeTab === 'Out of Stock') return qty === 0;
-      if (activeTab === 'Expiring Soon') return true;
-
-      return true;
+      return matchesSearch && matchesCategory;
     });
-  }, [displayList, searchQuery, activeTab]);
+  }, [rawProducts, search, selectedCategory]);
 
-  const renderStatusPill = (qty: number, reorder: number) => {
-    if (qty === 0) {
+  const renderStockBadge = (quantity: number, isLowStock?: boolean, reorderLevel?: number) => {
+    const min = reorderLevel ?? 0;
+
+    if (quantity <= 0) {
       return (
-        <View style={[styles.pillBadge, styles.pillBadgeRed]}>
-          <Text style={styles.pillTextRed}>Out of stock</Text>
+        <View style={[styles.badge, styles.badgeOut]}>
+          <Text style={styles.badgeTextOut}>Out of stock</Text>
         </View>
       );
     }
-    if (qty <= reorder) {
+    if (isLowStock || (min > 0 && quantity <= min)) {
       return (
-        <View style={[styles.pillBadge, styles.pillBadgeYellow]}>
-          <Text style={styles.pillTextYellow}>Low stock</Text>
+        <View style={[styles.badge, styles.badgeLow]}>
+          <Text style={styles.badgeTextLow}>Low stock ({quantity})</Text>
         </View>
       );
     }
     return (
-      <View style={[styles.pillBadge, styles.pillBadgeGreen]}>
-        <Text style={styles.pillTextGreen}>In stock</Text>
+      <View style={[styles.badge, styles.badgeIn]}>
+        <Text style={styles.badgeTextIn}>{quantity} in stock</Text>
       </View>
-    );
-  };
-
-  const renderProductItem = ({ item }: { item: any }) => {
-  const qty = Number(item.quantity) || 0;
-  const reorder = Number(item.reorderLevel) || 5;
-
-  const navigateToAdjust = () => {
-    router.push({
-      pathname: '/stock-adjust' as any,
-      params: {
-        id: item._id,
-        name: item.name,
-        currentStock: qty,
-        imageUrl: item.imageUrl,
-      },
-    });
-  };
-
-  return (
-    <TouchableOpacity
-      style={styles.productCard}
-      activeOpacity={0.7}
-      onPress={navigateToAdjust}
-    >
-        {/* Product Thumbnail */}
-        <View style={styles.imageWrapper}>
-          {item.imageUrl ? (
-            <Image source={{ uri: item.imageUrl }} style={styles.productImage} />
-          ) : (
-            <MaterialCommunityIcons name="pill" size={32} color="#94A3B8" />
-          )}
-        </View>
-
-        {/* Product Details Column */}
-        <View style={styles.productInfo}>
-          <Text style={styles.productName} numberOfLines={1}>
-            {item.name}
-          </Text>
-          <Text style={styles.dosageText}>
-            {item.dosageForm || item.category || 'Pharmaceutical'}
-          </Text>
-          <Text style={styles.stockMetaText}>
-            Stock: <Text style={styles.boldText}>{qty}</Text>
-            {'  |  '}Exp: {item.expiryDate || 'Feb 2027'}
-          </Text>
-
-          {/* Price & Status Pill Row */}
-          <View style={styles.priceRow}>
-            <TouchableOpacity onPress={navigateToAdjust} activeOpacity={0.8}>
-            <Text style={styles.priceText}>
-              ₦{Number(item.price || 0).toLocaleString()}
-            </Text>
-            </TouchableOpacity>
-            {renderStatusPill(qty, reorder)}
-          </View>
-        </View>
-
-        {/* Right Arrow Chevron */}
-        <MaterialCommunityIcons
-          name="chevron-right"
-          size={20}
-          color="#94A3B8"
-          style={styles.chevronIcon}
-        />
-      </TouchableOpacity>
     );
   };
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       {/* Top Header */}
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.headerTitle}>Inventory</Text>
-          <Text style={styles.headerSubtitle}>
-            Total products: {displayList.length}
-          </Text>
-        </View>
-
-        <View style={styles.headerIcons}>
-          <TouchableOpacity style={styles.iconBtn} activeOpacity={0.7}
-          onPress={() => router.push('/notifications' as any)}>
-            <MaterialCommunityIcons name="bell-outline" size={24} color="#0F264C" />
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.iconBtn} activeOpacity={0.7}>
-            <MaterialCommunityIcons name="account-circle" size={34} color="#0F264C" />
-          </TouchableOpacity>
-        </View>
+      <View style={styles.topBar}>
+        <Text style={styles.headerTitle}>Inventory</Text>
+        
       </View>
 
-      {/* Search Bar & Filter Button */}
-      <View style={styles.searchRow}>
-        <View style={styles.searchBar}>
-          <Ionicons name="search-outline" size={18} color="#64748B" style={styles.searchIcon} />
+      {/* Search & Add Product Action Row */}
+      <View style={styles.actionRow}>
+        <View style={styles.searchContainer}>
+          <Feather name="search" size={16} color="#64748B" style={styles.searchIcon} />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search products, categories..."
+            placeholder="Search products or SKU..."
             placeholderTextColor="#94A3B8"
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            autoCapitalize="none"
+            value={search}
+            onChangeText={setSearch}
           />
-          {searchQuery.length > 0 && (
-            <TouchableOpacity onPress={() => setSearchQuery('')}>
-              <MaterialCommunityIcons name="close-circle" size={18} color="#94A3B8" />
+          {search ? (
+            <TouchableOpacity onPress={() => setSearch('')}>
+              <MaterialCommunityIcons name="close-circle" size={16} color="#94A3B8" />
             </TouchableOpacity>
-          )}
+          ) : null}
         </View>
 
-        <TouchableOpacity style={styles.filterBtn} activeOpacity={0.7}>
-          <MaterialCommunityIcons name="filter-variant" size={22} color="#0F264C" />
-        </TouchableOpacity>
+        {/* Display Add button only for authorized roles */}
+        {canAddProduct && (
+          <TouchableOpacity
+            style={styles.addBtn}
+            activeOpacity={0.85}
+            onPress={() => router.push('/add-product' as any)}
+          >
+            <MaterialCommunityIcons name="plus" size={20} color="#FFFFFF" />
+            <Text style={styles.addBtnText}>Add</Text>
+          </TouchableOpacity>
+        )}
       </View>
 
-      {/* Filter Chips Horizontal Scroll */}
-      <View style={styles.chipsWrapper}>
+      {/* Category Filter Chips */}
+      <View style={styles.categoryWrap}>
         <FlatList
           horizontal
           showsHorizontalScrollIndicator={false}
-          data={FILTER_TABS}
+          data={CATEGORIES}
           keyExtractor={(item) => item}
-          contentContainerStyle={styles.chipsContainer}
+          contentContainerStyle={styles.categoryList}
           renderItem={({ item }) => {
-            const isActive = activeTab === item;
+            const isActive = selectedCategory === item;
             return (
               <TouchableOpacity
                 style={[styles.chip, isActive && styles.chipActive]}
-                onPress={() => setActiveTab(item)}
-                activeOpacity={0.7}
+                onPress={() => setSelectedCategory(item)}
               >
                 <Text style={[styles.chipText, isActive && styles.chipTextActive]}>
                   {item}
@@ -295,25 +140,80 @@ export default function InventoryScreen() {
         />
       </View>
 
-      {/* Product List */}
+      {/* Product List Content */}
       {isLoading ? (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#0F264C" />
+        <View style={styles.centerContainer}>
+          <ActivityIndicator size="large" color="#1800ad" />
+          <Text style={styles.loadingText}>Fetching inventory from server...</Text>
+        </View>
+      ) : isError ? (
+        <View style={styles.centerContainer}>
+          <MaterialCommunityIcons name="alert-circle-outline" size={48} color="#DC2626" />
+          <Text style={styles.errorTitle}>Could not load products</Text>
+          <Text style={styles.errorSub}>
+            {(error as any)?.response?.data?.message || 'Check your server connection.'}
+          </Text>
+          <TouchableOpacity style={styles.retryBtn} onPress={() => refetch()}>
+            <Text style={styles.retryBtnText}>Retry</Text>
+          </TouchableOpacity>
         </View>
       ) : (
         <FlatList
-          data={filteredList}
-          keyExtractor={(item) => item._id}
-          renderItem={renderProductItem}
-          contentContainerStyle={styles.listContent}
+          data={filteredProducts}
+          keyExtractor={(item) => item._id || item.sku}
           refreshControl={
-            <RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor="#0F264C" />
+            <RefreshControl
+              refreshing={isRefetching}
+              onRefresh={refetch}
+              colors={['#1800ad']}
+              tintColor="#1800ad"
+            />
           }
+          contentContainerStyle={styles.listContent}
+          renderItem={({ item }) => {
+            const primaryImage =
+              item.images && item.images.length > 0
+                ? item.images[0]
+                : 'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=150';
+
+            return (
+              <TouchableOpacity
+                style={styles.productCard}
+                activeOpacity={0.7}
+                onPress={() =>
+                  router.push({
+                    pathname: '/product-details' as any,
+                    params: { id: item._id, sku: item.sku, name: item.name },
+                  })
+                }
+              >
+                <Image source={{ uri: primaryImage }} style={styles.productImg} />
+
+                <View style={styles.productInfo}>
+                  <Text style={styles.productName}>{item.name}</Text>
+                  <Text style={styles.skuText}>SKU: {item.sku}</Text>
+                  <View style={styles.metaRow}>
+                    {renderStockBadge(item.quantity, item.isLowStock, item.reorderLevel)}
+                  </View>
+                </View>
+
+                <View style={styles.priceCol}>
+                  <Text style={styles.priceText}>
+                    ₦{Number(item.price || 0).toLocaleString()}
+                  </Text>
+                  <MaterialCommunityIcons name="chevron-right" size={20} color="#94A3B8" />
+                </View>
+              </TouchableOpacity>
+            );
+          }}
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
-              <MaterialCommunityIcons name="package-variant-closed" size={48} color="#CBD5E1" />
-              <Text style={styles.emptyText}>
-                No products found matching "{searchQuery}".
+              <MaterialCommunityIcons name="package-variant" size={54} color="#CBD5E1" />
+              <Text style={styles.emptyTitle}>No products found</Text>
+              <Text style={styles.emptySub}>
+                {search
+                  ? `No results matching "${search}"`
+                  : 'Start adding medicines and items to your catalog.'}
               </Text>
             </View>
           }
@@ -328,42 +228,36 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#FFFFFF',
   },
-  header: {
+  topBar: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingTop: 10,
-    paddingBottom: 14,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
   },
   headerTitle: {
-    fontSize: 26,
+    fontSize: 25,
     fontWeight: '800',
-    color: '#0F264C',
-    letterSpacing: -0.5,
+    color: '#1800ad',
   },
-  headerSubtitle: {
-    fontSize: 13,
-    color: '#64748B',
-    marginTop: 2,
-    fontWeight: '500',
-  },
-  headerIcons: {
+  topBarActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 8,
   },
   iconBtn: {
-    padding: 2,
+    padding: 4,
   },
-  searchRow: {
+  actionRow: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 20,
+    paddingTop: 14,
     gap: 10,
-    marginBottom: 12,
   },
-  searchBar: {
+  searchContainer: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
@@ -377,37 +271,44 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    fontSize: 14,
+    fontSize: 13,
     color: '#0F172A',
   },
-  filterBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 8,
-    backgroundColor: '#F1F5F9',
-    justifyContent: 'center',
+  addBtn: {
+    flexDirection: 'row',
     alignItems: 'center',
+    backgroundColor: '#1800ad',
+    borderRadius: 8,
+    paddingHorizontal: 14,
+    height: 44,
+    gap: 4,
   },
-  chipsWrapper: {
-    marginBottom: 12,
+  addBtnText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 14,
   },
-  chipsContainer: {
+  categoryWrap: {
+    marginTop: 10,
+    marginBottom: 8,
+  },
+  categoryList: {
     paddingHorizontal: 20,
     gap: 8,
   },
   chip: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-    backgroundColor: '#E2E8F0',
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: '#F1F5F9',
   },
   chipActive: {
-    backgroundColor: '#0F264C',
+    backgroundColor: '#1800ad',
   },
   chipText: {
-    fontSize: 13,
-    color: '#0F264C',
+    fontSize: 12,
     fontWeight: '600',
+    color: '#475569',
   },
   chipTextActive: {
     color: '#FFFFFF',
@@ -415,31 +316,21 @@ const styles = StyleSheet.create({
   },
   listContent: {
     paddingHorizontal: 20,
-    paddingBottom: 32,
+    paddingBottom: 30,
   },
   productCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 14,
+    paddingVertical: 12,
     borderBottomWidth: 1,
     borderBottomColor: '#F1F5F9',
   },
-  imageWrapper: {
-    width: 60,
-    height: 60,
+  productImg: {
+    width: 48,
+    height: 48,
     borderRadius: 8,
     backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    overflow: 'hidden',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 14,
-  },
-  productImage: {
-    width: '100%',
-    height: '100%',
-    resizeMode: 'cover',
+    marginRight: 12,
   },
   productInfo: {
     flex: 1,
@@ -447,79 +338,106 @@ const styles = StyleSheet.create({
   productName: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#0F264C',
-    letterSpacing: -0.2,
+    color: '#1800ad',
   },
-  dosageText: {
+  skuText: {
     fontSize: 12,
     color: '#64748B',
     marginTop: 2,
+    marginBottom: 4,
   },
-  stockMetaText: {
-    fontSize: 12,
-    color: '#64748B',
-    marginTop: 2,
-  },
-  boldText: {
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  priceRow: {
+  metaRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginTop: 6,
   },
-  priceText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#0F264C',
+  badge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
   },
-  pillBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  pillBadgeGreen: {
+  badgeIn: {
     backgroundColor: '#DCFCE7',
   },
-  pillTextGreen: {
+  badgeTextIn: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#15803D',
+    color: '#16A34A',
   },
-  pillBadgeYellow: {
+  badgeLow: {
     backgroundColor: '#FEF3C7',
   },
-  pillTextYellow: {
+  badgeTextLow: {
     fontSize: 11,
     fontWeight: '700',
     color: '#D97706',
   },
-  pillBadgeRed: {
+  badgeOut: {
     backgroundColor: '#FEE2E2',
   },
-  pillTextRed: {
+  badgeTextOut: {
     fontSize: 11,
     fontWeight: '700',
     color: '#DC2626',
   },
-  chevronIcon: {
-    marginLeft: 8,
+  priceCol: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
-  loadingContainer: {
+  priceText: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#1800ad',
+  },
+  centerContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+    paddingHorizontal: 30,
+  },
+  loadingText: {
+    marginTop: 12,
+    fontSize: 13,
+    color: '#64748B',
+  },
+  errorTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#1800ad',
+    marginTop: 10,
+  },
+  errorSub: {
+    fontSize: 13,
+    color: '#64748B',
+    textAlign: 'center',
+    marginTop: 4,
+    marginBottom: 16,
+  },
+  retryBtn: {
+    paddingVertical: 8,
+    paddingHorizontal: 20,
+    backgroundColor: '#1800ad',
+    borderRadius: 6,
+  },
+  retryBtnText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 13,
   },
   emptyContainer: {
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingTop: 60,
+    marginTop: 60,
   },
-  emptyText: {
-    fontSize: 14,
-    color: '#94A3B8',
-    marginTop: 10,
+  emptyTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#1800ad',
+    marginTop: 12,
+  },
+  emptySub: {
+    fontSize: 13,
+    color: '#64748B',
+    textAlign: 'center',
+    marginTop: 4,
+    paddingHorizontal: 20,
   },
 });

@@ -62,7 +62,7 @@ export default function DropdownPicker({
         <Text style={[styles.triggerText, !selectedValue && styles.placeholderText]}>
           {selectedValue || placeholder}
         </Text>
-        <MaterialCommunityIcons name="chevron-down" size={20} color="#0F264C" />
+        <MaterialCommunityIcons name="chevron-down" size={20} color="#1800ad" />
       </TouchableOpacity>
 
       {/* Picker Modal */}
@@ -86,7 +86,7 @@ export default function DropdownPicker({
                   setIsAddingNew(false);
                 }}
               >
-                <MaterialCommunityIcons name="close" size={24} color="#0F264C" />
+                <MaterialCommunityIcons name="close" size={24} color="#1800ad" />
               </TouchableOpacity>
             </View>
 
@@ -126,7 +126,7 @@ export default function DropdownPicker({
                     activeOpacity={0.7}
                     onPress={() => setIsAddingNew(true)}
                   >
-                    <MaterialCommunityIcons name="plus-circle-outline" size={20} color="#0F264C" />
+                    <MaterialCommunityIcons name="plus-circle-outline" size={20} color="#1800ad" />
                     <Text style={styles.addNewRowText}>{addNewLabel}</Text>
                   </TouchableOpacity>
                 ) : null}
@@ -151,7 +151,7 @@ export default function DropdownPicker({
                           {item}
                         </Text>
                         {isSelected && (
-                          <MaterialCommunityIcons name="check" size={20} color="#0F264C" />
+                          <MaterialCommunityIcons name="check" size={20} color="#1800ad" />
                         )}
                       </TouchableOpacity>
                     );
@@ -173,23 +173,23 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#0F264C',
+    color: '#1800ad',
     marginBottom: 6,
   },
   trigger: {
     height: 48,
     borderWidth: 1.2,
-    borderColor: '#0F264C',
+    borderColor: '#CBD5E1',
     borderRadius: 8,
     paddingHorizontal: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F1F5F9',
   },
   triggerText: {
     fontSize: 14,
-    color: '#0F172A',
+    color: '#1800ad',
   },
   placeholderText: {
     color: '#94A3B8',
@@ -217,7 +217,7 @@ const styles = StyleSheet.create({
   sheetTitle: {
     fontSize: 17,
     fontWeight: '800',
-    color: '#0F264C',
+    color: '#1800ad',
   },
   addNewRowBtn: {
     flexDirection: 'row',
@@ -232,7 +232,7 @@ const styles = StyleSheet.create({
   addNewRowText: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#0F264C',
+    color: '#1800ad',
   },
   optionRow: {
     flexDirection: 'row',
@@ -249,10 +249,10 @@ const styles = StyleSheet.create({
   },
   optionText: {
     fontSize: 14,
-    color: '#334155',
+    color: '#1800ad',
   },
   optionTextSelected: {
-    color: '#0F264C',
+    color: '#1800ad',
     fontWeight: '700',
   },
   addNewForm: {
@@ -261,17 +261,17 @@ const styles = StyleSheet.create({
   addNewHeading: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#0F264C',
+    color: '#1800ad',
     marginBottom: 8,
   },
   addNewInput: {
     height: 48,
     borderWidth: 1.2,
-    borderColor: '#0F264C',
+    borderColor: '#1800ad',
     borderRadius: 8,
     paddingHorizontal: 14,
     fontSize: 14,
-    color: '#0F172A',
+    color: '#1800ad',
     marginBottom: 14,
   },
   addNewActions: {
@@ -284,18 +284,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: '#1800ad',
   },
   cancelNewText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#475569',
+    color: '#1800ad',
   },
   saveNewBtn: {
     paddingVertical: 10,
     paddingHorizontal: 18,
     borderRadius: 6,
-    backgroundColor: '#0F264C',
+    backgroundColor: '#1800ad',
   },
   saveNewText: {
     fontSize: 13,
